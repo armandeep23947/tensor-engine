@@ -1,6 +1,7 @@
 #include "tensor/tensor_core.h"
 #include <cstdio>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 
 Tensor::Tensor(const std::vector<size_t> &shape) {
@@ -11,37 +12,31 @@ Tensor::Tensor(const std::vector<size_t> &shape) {
     strides[i - 1] = temp;
     temp *= shape[i - 1];
   }
-  data = new float[temp];
+  data = std::make_shared<float[]>(temp);
   total = temp;
 }
-Tensor::~Tensor() { delete[] data; }
+
+
+Tensor::~Tensor() {}
 Tensor::Tensor(const Tensor &other) {
   shape = other.shape;
   strides = other.strides;
   total = other.total;
   this->cont=other.cont;
-
-  data = new float[total];
-
-  for (size_t i = 0; i < total; i++) {
-    this->data[i] = other.data[i];
-  }
+  this->data=other.data;
+  
 }
 Tensor &Tensor::operator=(const Tensor &other) {
   if (this == &other) {
     return *this;
   }
-
-  float *new_data = new float[other.total];
-  for (size_t i = 0; i < other.total; i++) {
-    new_data[i] = other.data[i];
-  }
-  delete[] data;
-  data = new_data;
+  
+  
+  this->data = other.data;
   shape = other.shape;
   strides = other.strides;
   total = other.total;
-  this->cont=other.cont;
+  cont=other.cont;
 
   return *this;
 }
@@ -126,7 +121,7 @@ Tensor Tensor::operator+(const Tensor &other) const {
   }return C;
   }
 
-  if(this->shape.size()!=other.shape.size()){
+  if(this->shape!=other.shape){
     throw std::invalid_argument("Dimensions doesn't match.\n");
   }
  
@@ -154,7 +149,7 @@ Tensor Tensor::operator*(const Tensor &other) const {
   }return C;
   }
 
-  if(this->shape.size()!=other.shape.size()){
+  if(this->shape!=other.shape){
     throw std::invalid_argument("Dimensions doesn't match.\n");
   }
  
@@ -170,5 +165,70 @@ Tensor Tensor::operator*(const Tensor &other) const {
     }
   }
   
+  return C;
+}
+
+Tensor Tensor::broadcast_to(const std::vector<size_t>& target_shape)const{
+if(this->shape.size()>target_shape.size()){
+  throw std::logic_error("Can't broadcast to smaller dimensions.\n");
+
+}
+Tensor result=*this;
+while(result.shape.size()<target_shape.size()){
+  result.shape.insert(result.shape.begin(),1);
+  result.strides.insert(result.strides.begin(),0);
+  
+}
+
+for(size_t i=0;i<target_shape.size();i++){
+  if(result.shape[i]==target_shape[i]){
+    continue;
+  }
+  if(result.shape[i]==1){
+    result.shape[i]=target_shape[i];
+    result.strides[i]=0;
+    result.cont=false;
+  }
+  else{
+    throw std::logic_error("Shapes are not compatible.\n");
+  }
+}
+
+return result;
+}
+
+// for 2D tensors only for now
+Tensor Tensor::matmul(const Tensor& other )const{
+  if(this->shape.size()!=2 || other.shape.size()!=2){
+    throw std::logic_error("Dimension doesn't match up.\n");
+    
+  }
+  if( this->shape[1]!=other.shape[0]){
+        throw std::logic_error("Inner dimension doesn't match up for matmul.\n");
+  }
+
+  
+  Tensor C({this->shape[0],other.shape[1]});
+
+  // strides
+  size_t a1=this->strides[0];
+  size_t a2=this->strides[1];
+  size_t b1=other.strides[0];
+  size_t b2=other.strides[1];
+  size_t c1=C.strides[0];
+  size_t c2=C.strides[1];
+
+  for(size_t i=0;i<this->shape[0];i++){
+    for(size_t j=0;j<other.shape[1];j++){
+      float temp=0;
+       for(size_t k=0;k<this->shape[1];k++){
+        temp+=this->data[i*a1+k*a2]*other.data[k*b1+j*b2];
+       }
+
+       C.data[i*c1+j*c2]=temp;
+    }
+  }
+
+
   return C;
 }
