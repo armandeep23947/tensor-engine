@@ -1,6 +1,6 @@
 #include "tensor/tensor_core.h"
 #include <cstdio>
-#include <iostream>
+
 #include <memory>
 #include <stdexcept>
 
@@ -78,15 +78,15 @@ const float &Tensor::operator()(const std::vector<size_t> &indices) const {
 }
 
 // limited to 2D shapes only for now
-Tensor& Tensor::transpose() {
+Tensor Tensor::transpose() const {
   if (shape.size() != 2) {
     throw std::logic_error("only works for 2d yet.\n");
   }
-  
-  std::swap(shape[0], shape[1]);
-  std::swap(strides[0], strides[1]);
-  this->cont=false;
-  return *this;
+  Tensor C=*this;
+  std::swap(C.shape[0],C.shape[1]);
+  std::swap(C.strides[0],C.strides[1]);
+  C.cont=false;
+  return C;
 }
 
 Tensor Tensor::contiguous() const{
@@ -231,4 +231,13 @@ Tensor Tensor::matmul(const Tensor& other )const{
 
 
   return C;
+}
+
+
+Tensor& Tensor::operator+=(const Tensor& other) {
+    // For now, assume they are the same shape and contiguous
+    for(size_t i=0; i<this->total; i++){
+        this->data[i] += other.data[i];
+    }
+    return *this;
 }
