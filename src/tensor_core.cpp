@@ -219,13 +219,14 @@ Tensor Tensor::matmul(const Tensor& other )const{
   size_t c2=C.strides[1];
 
   for(size_t i=0;i<this->shape[0];i++){
-    for(size_t j=0;j<other.shape[1];j++){
-      float temp=0;
-       for(size_t k=0;k<this->shape[1];k++){
-        temp+=this->data[i*a1+k*a2]*other.data[k*b1+j*b2];
+    for(size_t k=0;k<other.shape[1];k++){
+    
+     float a_val = this->data[i * a1 + k * a2];
+       for(size_t j=0;j<this->shape[1];j++){
+        C.data[i*c1+j*c2]+=a_val*other.data[k*b1+j*b2];
        }
 
-       C.data[i*c1+j*c2]=temp;
+     
     }
   }
 
