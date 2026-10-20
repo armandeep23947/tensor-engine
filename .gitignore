@@ -11,3 +11,9 @@ compile_commands.json
 *.swp
 .cache/
 Testing/
+# Build & clangd cache
+build/
+.cache/
+
+# Nsight Compute binary reports (keep .csv files tracked!)
+*.ncu-rep
