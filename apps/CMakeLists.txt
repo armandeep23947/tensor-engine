@@ -6,85 +6,38 @@ target_link_libraries(tcore PRIVATE
     tencore
 )
 
-add_executable(sax
-    saxpy.cu
+find_package(CUDAToolkit REQUIRED)
+
+set(KERNEL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder/kernels")
+set(COMMON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder/common.cu")
+
+set(GEMM_SOURCES
+    ${COMMON_SOURCE}
+
+    ${KERNEL_DIR}/0_sgemm_naive.cu
+    ${KERNEL_DIR}/1_sgemm_shared.cu
+    ${KERNEL_DIR}/2_sgemm_1d_tiling.cu
+    ${KERNEL_DIR}/3_sgemm_2d_tiling.cu
+    ${KERNEL_DIR}/4_sgemm_vec_smem.cu
+    ${KERNEL_DIR}/5_sgemm_transpose_smem.cu
+    ${KERNEL_DIR}/6_sgemm_double_buffer.cu
+    ${KERNEL_DIR}/7_sgemm_double_buffer_async.cu
+    ${KERNEL_DIR}/8_sgemm_async_without_transpose.cu
+    ${KERNEL_DIR}/9_sgemm_l2_swizzling.cu
+    ${KERNEL_DIR}/10_hgemm_mma_ptx.cu
+    ${KERNEL_DIR}/11_hgemm_xor_double_buffer.cu
+    ${KERNEL_DIR}/12_hgemm_multistage.cu
+    ${KERNEL_DIR}/13_hgemm_final.cu
 )
 
-target_link_libraries(sax PRIVATE
-    gemm_utils
+add_executable(benchmark ${GEMM_SOURCES})
+
+target_include_directories(benchmark PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder"
+    "${KERNEL_DIR}"
 )
 
-add_executable(sgemm
-    sgemm_shared.cu
-)
-
-target_link_libraries(sgemm PRIVATE
-    gemm_utils
-)
-
-add_executable(sgemm_tiling
-    sgemm_1d_tiling.cu
-)
-
-target_link_libraries(sgemm_tiling PRIVATE
-    gemm_utils
-)
-
-add_executable(sgemm_2d_tiling
-    sgemm_2d_tiling.cu
-)
-
-target_link_libraries(sgemm_2d_tiling PRIVATE
-    gemm_utils
-)
-
-add_executable(vectorize_smem_gmem
-    vec_smem_gmem.cu
-)
-
-target_link_libraries(vectorize_smem_gmem PRIVATE
-    gemm_utils
-)
-
-add_executable(sgemm_transpose
-    sgemm_transpose_smem.cu
-)
-
-target_link_libraries(sgemm_transpose PRIVATE
-    gemm_utils
-)
-
-add_executable(sgemm_double_buffer
-    double_buffer.cu
-)
-
-target_link_libraries(sgemm_double_buffer PRIVATE
-    gemm_utils
-)
-
-add_executable(sgemm_dbuffer_async
-    double_buffer_async.cu
-)
-
-target_link_libraries(sgemm_dbuffer_async PRIVATE
-    gemm_utils
-)
-
-add_executable(async_withoutTranspose
-    async_without_tranpose.cu
-)
-
-target_link_libraries(async_withoutTranspose PRIVATE
-    gemm_utils
-)
-#target_compile_options(async_withoutTranspose PRIVATE
-#   $<$<COMPILE_LANGUAGE:CUDA>:-Xptxas=-v>
-#)
-
-add_executable(l2_swizzle
-    l2_swizzling.cu
-)
-
-target_link_libraries(l2_swizzle PRIVATE
-    gemm_utils cublas
+target_link_libraries(benchmark PRIVATE
+    CUDA::cudart
+    CUDA::cublas
 )

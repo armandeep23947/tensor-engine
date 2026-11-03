@@ -7,14 +7,11 @@
 #include <stdio.h>
 #include <sys/types.h>
 #include <vector_types.h>
-#include "gemmUtils/gemm_utils.h"
+
 #include <cstdint>
 #include <cublas_v2.h>
 
-// BK CHUNK SIZE
-// BM BLOCK ROWS OF C
-// BN BLOCK COLS OF C
-// TK THREAD MULTIPLIER
+
 #define BM 128
 #define BN 128
 #define BK 8
@@ -43,7 +40,7 @@ __device__ __forceinline__ void cp_async_wait_1() {
 
 
 __global__ 
-void sgemm_tiled(int M,int N,int k, float a, float* A,float * B,float *C)
+void sgemm_l2_swizzling(int N,int M,int k, float* A,float * B,float *C)
 {   uint bid =blockIdx.y*gridDim.x+blockIdx.x;
     uint blocks_per_g=G*gridDim.x;
     uint group_id=bid/blocks_per_g;
@@ -179,125 +176,15 @@ for (uint resM = 0; resM < TK; ++resM) {
 }
 
 
+ void launch_sgemm_l2_swizzling(int N,int M,int K,float* x,float* y,float*z) {
 
-int main(){
-    int dim=4096;
-    int M =dim, N =dim, k =dim; 
-        
-  
-  
-    float *x,*y,*z,*d_x,*d_y,*d_z;
-    //*d_cublas;
-    
-    x=(float*)std::malloc(k*M*sizeof(float));
-    y=(float*)std::malloc(k*N*sizeof(float));
-    z=(float*)std::malloc(N*M*sizeof(float));
-    cudaMalloc(&d_x,M*k*sizeof(float));
-    cudaMalloc(&d_y,N*k*sizeof(float));
-    cudaMalloc(&d_z,M*N*sizeof(float));
-    //cudaMalloc(&d_cublas, (size_t)M * N * sizeof(float));
-    //cudaMemset(d_cublas, 0, (size_t)M * N * sizeof(float));
-    
-    // cpu
-     float *cz;
-    
-     cz=(float*)std::malloc(N*M*sizeof(float));
+    dim3 block(256);
 
-    for(size_t i=0;i<M*k;i++){
-        
-        x[i]=1.0f;
-        }
-    for(size_t i=0;i<N*k;i++){
-        y[i]=2.0f;
-    }
-     //cpu_naive(M, N,  k, x, y, cz);
-   
-    dim3 blockDim(256,1,1);
     dim3 gridDim(
     (N + BN - 1) / BN,
     (M + BM - 1) / BM
 );
-   cudaMemcpy(d_x,x,M*k*sizeof(float),cudaMemcpyHostToDevice);
-   cudaMemcpy(d_y,y,N*k*sizeof(float),cudaMemcpyHostToDevice);
-        cudaEvent_t start,stop;
-     cudaEventCreate(&start);
-     cudaEventCreate(&stop);
 
-    cudaEventRecord(start);
- 
-     
-    sgemm_tiled<<<gridDim,blockDim>>>(M, N,k, 2.0f, d_x, d_y,d_z);
-    cudaError_t err = cudaGetLastError();
-if (err != cudaSuccess) {
-    printf("KERNEL PANIC: %s\n", cudaGetErrorString(err));
+    sgemm_l2_swizzling<<<gridDim, block>>>( N,M, K, x, y,z );
 }
-  
-    cudaDeviceSynchronize();
-     cudaEventRecord(stop);
-     cudaEventSynchronize(stop);
-    cudaDeviceSynchronize();
-   
 
-  
- float millisecond=0;
-    cudaEventElapsedTime(&millisecond
-        ,start,stop);
-
-     printf("Total time ellapsed:%f,\n",millisecond);
-     //check_accuracy(z,cz,  M,  N);
-// cublasHandle_t handle;
-//     cublasCreate(&handle);
-
-//     cublasSetMathMode(handle, CUBLAS_PEDANTIC_MATH);
-
-//     float alpha = 1.0f;
-//     float beta  = 0.0f;
-    
-//     cublasSgemm(
-//         handle,
-//         CUBLAS_OP_N, CUBLAS_OP_N,
-//         N, M, k,          
-//         &alpha,
-//         d_y, N,           
-//         d_x, k,
-//         &beta,
-//         d_cublas, N      
-//     );
-//     cudaDeviceSynchronize();
-
-//     // Copy both results back to Host RAM:
-//     cudaMemcpy(z,  d_z,      (size_t)M * N * sizeof(float), cudaMemcpyDeviceToHost);
-//     cudaMemcpy(cz, d_cublas, (size_t)M * N * sizeof(float), cudaMemcpyDeviceToHost);
-
-//     float max_diff = 0.0f;
-//     size_t mismatch_count = 0;
-//     for (size_t i = 0; i < (size_t)M * N; i++) {
-//         float diff = std::fabs(z[i] - cz[i]);
-//         if (diff > max_diff) max_diff = diff;
-//         if (diff > 1e-3f) {
-//             if (mismatch_count < 5) {
-//                 printf("Mismatch at index %zu (row %zu, col %zu): Custom = %f, cuBLAS = %f (diff = %e)\n",
-//                        i, i / N, i % N, z[i], cz[i], diff);
-//             }
-//             mismatch_count++;
-//         }
-//     }
-
-//     if (mismatch_count == 0) {
-//         printf("VERIFICATION PASSED! 0 mismatches against cuBLAS (CUBLAS_PEDANTIC_MATH). Max diff = %e\n", max_diff);
-//     } else {
-//         printf("VERIFICATION FAILED! %zu mismatches found. Max diff = %e\n", mismatch_count, max_diff);
-//     }
-
-    //cublasDestroy(handle);
-    cudaFree(d_x);
-    cudaFree(d_y);
-    cudaFree(d_z);
-    //cudaFree(d_cublas);
-    free(x);
-    free(y);
-    free(z);
-    free(cz);
-
-    return 0;
-}

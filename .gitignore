@@ -1,7 +1,7 @@
 
 build/
 out/
-.cmake/
+
 CMakeCache.txt
 CMakeFiles/
 compile_commands.json
@@ -11,9 +11,16 @@ compile_commands.json
 *.swp
 .cache/
 Testing/
-# Build & clangd cache
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.dll
+*.exe
 build/
 .cache/
+*.cubin
+*.ptx
 
-# Nsight Compute binary reports (keep .csv files tracked!)
 *.ncu-rep

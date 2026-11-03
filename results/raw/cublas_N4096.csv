@@ -1,3 +1,0 @@
-gpu,compute_capability,matrix_n,target_sm_clock_mhz,math_mode,warmup_runs,repeats_per_sample,num_samples,median_ms,min_ms,max_ms,gflops,reference_peak_gflops,percent_reference_peak,max_sample_abs_error,sampled_cpu_check
-"NVIDIA GeForce RTX 3050 Laptop GPU",8.6,4096,1245,"pedantic_fp32",20,20,7,34.9696,34.6851,35.0347,3930.2363,5099.5200,77.0707,0.0000,PASS
-"NVIDIA GeForce RTX 3050 Laptop GPU",8.6,4096,1245,"default_math",20,20,7,35.1426,35.0355,35.2899,3910.8986,5099.5200,76.6915,0.0000,PASS
