@@ -1,4 +1,3 @@
-
 #include <cstdlib>
 #include <cuda_device_runtime_api.h>
 #include <cuda_runtime_api.h>
@@ -21,6 +20,7 @@
 
 #define G 4
 #define STAGES 3
+
 __device__ __forceinline__ uint32_t smem_u32addr(const void* smem_ptr) {
     uint32_t addr;
     asm volatile(
@@ -88,7 +88,7 @@ __device__ __forceinline__ uint swizzle_A(uint row, uint col) {
 __device__ __forceinline__ uint swizzle_B(uint row, uint col) {
     return col ^ ((row & 0x7) << 3);
 }
-// Request register allocation for two 256thread CTAs per SM.
+
 __global__ void __launch_bounds__(256, 2)
 hgemm_final(const __half* __restrict__ A,
             const __half* __restrict__ B,
