@@ -1,26 +1,52 @@
-
+# Build directories & CMake/Ninja artifacts
 build/
-out/
-
-CMakeCache.txt
+cmake-build-*/
 CMakeFiles/
+CMakeCache.txt
+Makefile
+cmake_install.cmake
+*.ninja
+.ninja_deps
+.ninja_log
 compile_commands.json
-
-.vscode/
-.idea/
-*.swp
 .cache/
-Testing/
+
+# Compiled binaries, objects & intermediate CUDA files
 *.o
 *.obj
 *.a
 *.so
-*.so.*
-*.dll
-*.exe
-build/
-.cache/
-*.cubin
+*.out
+*.d
 *.ptx
+*.cubin
+*.fatbin
+*.cudafe1.*
+*.module_id
 
+# Profiling dumps (Nsight Compute, Nsight Systems, Linux perf)
 *.ncu-rep
+*.ncu-repz
+*.nsys-rep
+*.qdrep
+*.sqlite
+perf.data
+perf.data.old
+gmon.out
+
+# Python (analysis / plotting scripts)
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
+# Editors & IDE state
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+#*#
+.#*
+*.sublime-workspace
+Testing/
