@@ -289,13 +289,7 @@ void run_config(int M, int N, int K, const __half* A, const __half* B, float* C)
         <<<grid, block>>>(A, B, C, M, N, K);
 }
 void launch_hgemm_final_cfg(int N, int M, int K, __half* x, __half* y, float* z, int config_id) {
-    if (config_id == 0) return run_config<64,  64,  32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
-    if (config_id == 1) return run_config<64,  128, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
-    if (config_id == 2) return run_config<128, 64,  32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
-    if (config_id == 3) return run_config<128, 128, 32, 2, 4, 2, 4, 2>(M, N, K, x, y, z);
-    if (config_id == 4) return run_config<128, 128, 32, 2, 4, 3, 4, 2>(M, N, K, x, y, z);
-
-    // Heuristic selection when config_id == -1 (production path)
+  
     if (M <= 128 && N <= 128) {
         run_config<64, 64, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
     } else if (M <= 128) {
@@ -303,7 +297,7 @@ void launch_hgemm_final_cfg(int N, int M, int K, __half* x, __half* y, float* z,
     } else if (N <= 128) {
         run_config<128, 64, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
     } else {
-        run_config<128, 128, 32, 2, 4, 2, 4, 2>(M, N, K, x, y, z);
+        run_config<128, 128, 32, 2, 4, 3, 4, 2>(M, N, K, x, y, z);
     }
 }
 

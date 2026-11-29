@@ -27,6 +27,8 @@ void sgemm_shared(int N,int M,int k,  float* x,float * y,float *z){
     for(int i=0;i<16;i++){
         temp+=As[ty][i] * Bs[i][tx];;
     }
+
+     __syncthreads(); 
 }
 
     if(row<M && col<N)

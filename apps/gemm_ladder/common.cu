@@ -75,7 +75,6 @@ std::unordered_map<std::string, HgemmEntry> hgemm_registry = {
     {"13_hgemm_final", {launch_hgemm_final, {128,128,32}}}
 
 };
-
 int run_sgemm(
     int M,
     int N,
@@ -93,24 +92,35 @@ int run_sgemm(
     size_t bytes_B = (size_t)PK * PN * sizeof(float);
     size_t bytes_C = (size_t)PM * PN * sizeof(float);
 
+    size_t bytes_A_cublas = (size_t)M * K * sizeof(float);
+    size_t bytes_B_cublas = (size_t)K * N * sizeof(float);
+    size_t bytes_C_cublas = (size_t)M * N * sizeof(float);
+
     std::vector<float> x((size_t)PM * PK, 0.0f);
     std::vector<float> y((size_t)PK * PN, 0.0f);
+
+    std::vector<float> x_cublas((size_t)M * K, 0.0f);
+    std::vector<float> y_cublas((size_t)K * N, 0.0f);
+
     std::vector<float> z((size_t)PM * PN, 0.0f);
-    std::vector<float> cz((size_t)PM * PN, 0.0f);
+    std::vector<float> cz((size_t)M * N, 0.0f);
 
     float *d_x, *d_y, *d_z, *d_cublas;
+    float *d_x_cublas, *d_y_cublas;
 
     cudaMalloc((void**)&d_x, bytes_A);
     cudaMalloc((void**)&d_y, bytes_B);
     cudaMalloc((void**)&d_z, bytes_C);
-    cudaMalloc((void**)&d_cublas, bytes_C);
+    cudaMalloc((void**)&d_cublas, bytes_C_cublas);
+
+    cudaMalloc((void**)&d_x_cublas, bytes_A_cublas);
+    cudaMalloc((void**)&d_y_cublas, bytes_B_cublas);
 
     cudaMemset(d_z, 0, bytes_C);
-    cudaMemset(d_cublas, 0, bytes_C);
+    cudaMemset(d_cublas, 0, bytes_C_cublas);
 
     srand(42);
 
-   
     for (size_t i = 0; i < (size_t)M * K; i++) {
         size_t row = i / K;
         size_t col = i % K;
@@ -125,8 +135,38 @@ int run_sgemm(
         y[row * PN + col] = ((rand() % 5 - 2) * 0.25f);
     }
 
+    for (int i = 0; i < M; i++) {
+        std::copy_n(
+            x.data() + (size_t)i * PK,
+            K,
+            x_cublas.data() + (size_t)i * K
+        );
+    }
+
+    for (int i = 0; i < K; i++) {
+        std::copy_n(
+            y.data() + (size_t)i * PN,
+            N,
+            y_cublas.data() + (size_t)i * N
+        );
+    }
+
     cudaMemcpy(d_x, x.data(), bytes_A, cudaMemcpyHostToDevice);
     cudaMemcpy(d_y, y.data(), bytes_B, cudaMemcpyHostToDevice);
+
+    cudaMemcpy(
+        d_x_cublas,
+        x_cublas.data(),
+        bytes_A_cublas,
+        cudaMemcpyHostToDevice
+    );
+
+    cudaMemcpy(
+        d_y_cublas,
+        y_cublas.data(),
+        bytes_B_cublas,
+        cudaMemcpyHostToDevice
+    );
 
     cudaEvent_t start, stop;
 
@@ -150,12 +190,12 @@ int run_sgemm(
         handle,
         CUBLAS_OP_N,
         CUBLAS_OP_N,
-        PN, PM, PK,
+        N, M, K,
         &alpha,
-        d_y, PN,
-        d_x, PK,
+        d_y_cublas, N,
+        d_x_cublas, K,
         &beta,
-        d_cublas, PN
+        d_cublas, N
     );
 
     cudaDeviceSynchronize();
@@ -182,12 +222,12 @@ int run_sgemm(
             handle,
             CUBLAS_OP_N,
             CUBLAS_OP_N,
-            PN, PM, PK,
+            N, M, K,
             &alpha,
-            d_y, PN,
-            d_x, PK,
+            d_y_cublas, N,
+            d_x_cublas, K,
             &beta,
-            d_cublas, PN
+            d_cublas, N
         );
 
         cudaEventRecord(stop);
@@ -206,8 +246,11 @@ int run_sgemm(
     std::sort(kernel_times.begin(), kernel_times.end());
     std::sort(cublas_times.begin(), cublas_times.end());
 
-    float median_kernel = kernel_times[2];
-    float median_cublas = cublas_times[2];
+    float median_kernel =
+        (kernel_times[14] + kernel_times[15]) * 0.5f;
+
+    float median_cublas =
+        (cublas_times[14] + cublas_times[15]) * 0.5f;
 
     double gflops_kernel =
         (2.0 * M * N * K) / (median_kernel * 1e-3) / 1e9;
@@ -216,18 +259,26 @@ int run_sgemm(
         (2.0 * M * N * K) / (median_cublas * 1e-3) / 1e9;
 
     cudaMemcpy(z.data(), d_z, bytes_C, cudaMemcpyDeviceToHost);
-    cudaMemcpy(cz.data(), d_cublas, bytes_C, cudaMemcpyDeviceToHost);
+
+    cudaMemcpy(
+        cz.data(),
+        d_cublas,
+        bytes_C_cublas,
+        cudaMemcpyDeviceToHost
+    );
 
     float max_diff = 0.0f;
     size_t mismatch_count = 0;
 
-    // Validate only the original logical output.
     for (int i = 0; i < M; i++) {
         for (int j = 0; j < N; j++) {
 
-            size_t idx = (size_t)i * PN + j;
+            size_t idx_kernel = (size_t)i * PN + j;
+            size_t idx_cublas = (size_t)i * N + j;
 
-            float diff = std::fabs(z[idx] - cz[idx]);
+            float diff = std::fabs(
+                z[idx_kernel] - cz[idx_cublas]
+            );
 
             if (diff > max_diff)
                 max_diff = diff;
@@ -242,9 +293,12 @@ int run_sgemm(
     std::cout
         << kernel_name << ","
         << M << "," << N << "," << K << ","
+        << PM << "," << PN << "," << PK << ","
         << median_kernel << ","
+        << median_cublas << ","
         << gflops_kernel << ","
         << gflops_cublas << ","
+        << (median_cublas / median_kernel) << ","
         << max_diff << ","
         << mismatch_count << ","
         << (passed ? "PASS" : "FAIL")
@@ -255,8 +309,12 @@ int run_sgemm(
     cudaFree(d_z);
     cudaFree(d_cublas);
 
+    cudaFree(d_x_cublas);
+    cudaFree(d_y_cublas);
+
     return 0;
 }
+
 int run_hgemm(
     int M,
     int N,

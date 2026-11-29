@@ -125,6 +125,7 @@ C += (cRow * BM * N) + (cCol * BN);
 
         }
         }
+         __syncthreads();
         load_idx^=1;
         write_idx^=1;
     

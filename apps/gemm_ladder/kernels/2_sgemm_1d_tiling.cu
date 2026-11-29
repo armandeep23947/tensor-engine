@@ -24,9 +24,9 @@ void sgemm_tiled(int N,int M,int k, float* A,float * B,float *C)
     __shared__ float Bs[BN*BK];
 
 
-    A += cRow * BM * k;                  // Skip to the correct row band in A
-B += cCol * BN;                      // Skip to the correct column band in B
-C += (cRow * BM * N) + (cCol * BN);  // Skip to the exact tile in C
+    A += cRow * BM * k;             
+B += cCol * BN;                      
+C += (cRow * BM * N) + (cCol * BN);  
     uint innerRowA=threadIdx.x/BK;
     uint innerColA=threadIdx.x%BK;
 
