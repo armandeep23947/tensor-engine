@@ -10,7 +10,7 @@ find_package(CUDAToolkit REQUIRED)
 
 set(KERNEL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder/kernels")
 set(COMMON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder/common.cu")
-set(launcher "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder/launcher.cu")
+
 
 set(GEMM_SOURCES
    
@@ -32,8 +32,8 @@ set(GEMM_SOURCES
 )
 
 add_executable(benchmark ${GEMM_SOURCES} ${COMMON_SOURCE})
-add_executable(benchmark2 ${GEMM_SOURCES} ${launcher})
-foreach(target benchmark benchmark2)
+
+foreach(target benchmark )
 target_include_directories(${target} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/gemm_ladder"
     "${KERNEL_DIR}"

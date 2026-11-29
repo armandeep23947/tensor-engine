@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <iostream>
 #include <cublas_v2.h>
+#include "hgemm_selector.cuh"
 
 
 __device__ __forceinline__ uint32_t smem_u32addr(const void* smem_ptr) {
@@ -289,15 +290,16 @@ void run_config(int M, int N, int K, const __half* A, const __half* B, float* C)
         <<<grid, block>>>(A, B, C, M, N, K);
 }
 void launch_hgemm_final_cfg(int N, int M, int K, __half* x, __half* y, float* z, int config_id) {
-  
-    if (M <= 128 && N <= 128) {
-        run_config<64, 64, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
-    } else if (M <= 128) {
-        run_config<64, 128, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
-    } else if (N <= 128) {
-        run_config<128, 64, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z);
-    } else {
-        run_config<128, 128, 32, 2, 4, 3, 4, 2>(M, N, K, x, y, z);
+    if (config_id < 0) {
+        config_id = select_hgemm_final_cfg(M, N, K).id;
+    }
+
+    switch (config_id) {
+        case 0:  run_config< 64,  64, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z); break;
+        case 1:  run_config< 64, 128, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z); break;
+        case 2:  run_config<128,  64, 32, 2, 2, 3, 4, 2>(M, N, K, x, y, z); break;
+        case 3:
+        default: run_config<128, 128, 32, 2, 4, 3, 4, 2>(M, N, K, x, y, z); break;
     }
 }
 

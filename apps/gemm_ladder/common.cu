@@ -11,6 +11,7 @@
 #include <iostream>
 #include <vector>
 #include <random>
+#include "hgemm_selector.cuh"
 
 using SgemmLauncher =
     void (*)(int,int,int,float*, float*, float* );
@@ -323,6 +324,12 @@ int run_hgemm(
     HgemmLauncher launch,
     inner_tile tile
 ) {
+   
+if (kernel_name == "13_hgemm_final") {
+    HgemmFinalConfig cfg = select_hgemm_final_cfg(M, N, K);
+    tile = {cfg.BM, cfg.BN, cfg.BK};
+    
+}
 
     int PM = round_up(M, tile.BM);
     int PN = round_up(N, tile.BN);
